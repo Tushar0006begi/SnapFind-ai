@@ -72,7 +72,7 @@ jobs:
 
       - name: Install, test, and build
         run: |
-          npm ci
+          npm install
           npm test
           npm run build
 
