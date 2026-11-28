@@ -1,0 +1,39 @@
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.log
+
+# Environment / Secrets
+.env
+.env.local
+.env.*.local
+
+# Backend (Maven / Java)
+backend/target/
+backend/.mvn/
+*.class
+*.jar
+*.war
+
+# Frontend (Node / Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# AI Service (Python)
+ai-service/venv/
+ai-service/.venv/
+ai-service/__pycache__/
+**/__pycache__/
+*.py[cod]
+ai-service/.pytest_cache/
+.pytest_cache/
+
+# Runtime / Generated Storage
+storage/
+ai-service/storage/
+backend/storage/
+frontend/public/qr/
