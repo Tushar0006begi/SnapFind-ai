@@ -1,0 +1,104 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: snapfind-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-snapfind}
+      POSTGRES_USER: ${POSTGRES_USER:-snapfind_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-password}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-snapfind_user} -d ${POSTGRES_DB:-snapfind}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: snapfind-ai-service
+    restart: unless-stopped
+    environment:
+      SNAPFIND_INDEX_DIR: /app/storage/faiss_indexes
+      SNAPFIND_REEL_OUTPUT_DIR: /app/storage/reels
+      AI_CORS_ALLOWED_ORIGINS: ${AI_CORS_ALLOWED_ORIGINS:-*}
+    volumes:
+      - snapfind_storage:/app/storage
+      - insightface_models:/root/.insightface
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: snapfind-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-snapfind}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-snapfind_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-change-this-password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-in-production-to-a-long-random-string}
+      APP_AI_SERVICE_BASE_URL: http://ai-service:8000
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-http://localhost}
+      APP_PUBLIC_BASE_URL_BACKEND: ${APP_PUBLIC_BASE_URL_BACKEND:-http://localhost}
+      APP_STORAGE_PUBLIC_URL_BASE: ${APP_STORAGE_PUBLIC_URL_BASE:-http://localhost/files}
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-*}
+      APP_STORAGE_QR_DIR: /app/storage/qr
+      APP_STORAGE_PHOTOS_DIR: /app/storage/photos
+      APP_STORAGE_DOWNLOADS_DIR: /app/storage/downloads
+      APP_STORAGE_REELS_DIR: /app/storage/reels
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+    volumes:
+      - snapfind_storage:/app/storage
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL:-/api}
+    container_name: snapfind-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: snapfind-caddy
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pg_data:
+  snapfind_storage:
+  insightface_models:
+  caddy_data:
+  caddy_config:
