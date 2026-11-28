@@ -32,9 +32,9 @@ ai-service/__pycache__/
 ai-service/.pytest_cache/
 .pytest_cache/
 
-# Runtime / Generated Storage
-storage/
-ai-service/storage/
-backend/storage/
-frontend/public/qr/
+# Runtime / Generated Storage (leading slash so Java package com/snapfind/storage is NOT ignored)
+/storage/
+/ai-service/storage/
+/backend/storage/
+/frontend/public/qr/
 
