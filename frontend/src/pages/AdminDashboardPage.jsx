@@ -610,7 +610,7 @@ export default function AdminDashboardPage() {
               <p className="text-xs text-purple-300 font-mono font-bold">Code: {liveEvent.customUrl}</p>
             </div>
             <div className="space-y-2 pt-2">
-              <button type="button" onClick={() => handleCopyShareLink(`http://localhost:5173/event/${liveEvent.customUrl}`)} className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg shadow-purple-600/30">
+              <button type="button" onClick={() => handleCopyShareLink(`${window.location.origin}/event/${liveEvent.customUrl}`)} className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg shadow-purple-600/30">
                 {copiedLink ? "✓ Link Copied!" : "Copy Guest Link"}
               </button>
               <Link to={`/event/${liveEvent.customUrl}`} target="_blank" className="w-full py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-white/80 font-bold text-xs block">Open Gallery →</Link>

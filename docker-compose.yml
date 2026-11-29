@@ -55,7 +55,7 @@ services:
       APP_AI_SERVICE_BASE_URL: http://ai-service:8000
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-http://localhost}
       APP_PUBLIC_BASE_URL_BACKEND: ${APP_PUBLIC_BASE_URL_BACKEND:-http://localhost}
-      APP_STORAGE_PUBLIC_URL_BASE: ${APP_STORAGE_PUBLIC_URL_BASE:-http://localhost/files}
+      APP_STORAGE_PUBLIC_URL_BASE: ${APP_STORAGE_PUBLIC_URL_BASE:-/files}
       APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-*}
       APP_STORAGE_QR_DIR: /app/storage/qr
       APP_STORAGE_PHOTOS_DIR: /app/storage/photos
@@ -102,3 +102,4 @@ volumes:
   insightface_models:
   caddy_data:
   caddy_config:
+
