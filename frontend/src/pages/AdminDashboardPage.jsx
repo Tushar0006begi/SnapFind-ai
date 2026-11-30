@@ -207,8 +207,8 @@ export default function AdminDashboardPage() {
     setTimeout(() => setCopiedLink(false), 2500);
   }
 
-  // Computed event references
-  const liveEvent = events.find((e) => e.customUrl === "RP2027") || {
+  // Computed event references (prefer RP2027, else first real event from DB)
+  const liveEvent = events.find((e) => e.customUrl === "RP2027") || events[0] || {
     id: "6b880ebf-cd86-4922-b731-566d6ac02287",
     name: "Wedding of Kabeer & Nishi",
     customUrl: "RP2027",
