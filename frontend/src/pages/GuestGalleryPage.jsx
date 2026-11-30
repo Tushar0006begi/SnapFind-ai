@@ -387,9 +387,9 @@ export default function GuestGalleryPage() {
             {/* 1. Live Event Showcase Card */}
             <div className="relative rounded-[2rem] overflow-hidden border border-white/10 bg-[#120E21] shadow-2xl aspect-[4/3] flex flex-col justify-between p-4 group">
               <div
-                className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
+                className="absolute inset-0 bg-cover bg-[center_25%] transition-transform duration-700 group-hover:scale-105"
                 style={{
-                  backgroundImage: `url('${event?.coverImageUrl || "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&q=80&w=1200"}')`,
+                  backgroundImage: `url('${event?.coverImageUrl || "/banner-couple.jpg"}')`,
                 }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#0A0713] via-[#0A0713]/60 to-transparent pointer-events-none" />
