@@ -251,8 +251,9 @@ export default function GuestGalleryPage() {
         const res = await fetch(url);
         if (!res.ok) throw new Error(`Failed to fetch photo ${idx + 1}`);
         const blob = await res.blob();
-        const ext = blob.type?.includes("png") ? "png" : "jpg";
-        return new File([blob], `SnapFind-${idx + 1}.${ext}`, { type: blob.type || "image/jpeg" });
+        const mimeType = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+        const ext = mimeType.includes("png") ? "png" : "jpg";
+        return new File([blob], `SnapFind-${idx + 1}.${ext}`, { type: mimeType });
       })
     )
       .then((files) => {
@@ -298,13 +299,19 @@ export default function GuestGalleryPage() {
             const res = await fetch(url);
             if (!res.ok) throw new Error(`Failed to fetch photo ${idx + 1}`);
             const blob = await res.blob();
-            const ext = blob.type?.includes("png") ? "png" : "jpg";
-            return new File([blob], `SnapFind-${idx + 1}.${ext}`, { type: blob.type || "image/jpeg" });
+            const mimeType = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+            const ext = mimeType.includes("png") ? "png" : "jpg";
+            return new File([blob], `SnapFind-${idx + 1}.${ext}`, { type: mimeType });
           })
         );
       }
 
-      if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files })) {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+      // On iOS Safari: Web Share API ("Save N Images") is the only way to save straight into Photos / Camera Roll.
+      // On Android / Desktop: <a download> saves images directly to Gallery/Downloads without an extra share sheet.
+      if (isIOS && typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files })) {
         await navigator.share({
           files,
           title: event?.name || "SnapFind AI Photos",
