@@ -51,7 +51,7 @@ import java.util.zip.ZipOutputStream;
 public class GuestService {
 
     private static final int DEFAULT_TOP_K = 100;
-    private static final double DEFAULT_MIN_SIMILARITY = 0.55;
+    private static final double DEFAULT_MIN_SIMILARITY = 0.38;
     private static final int GALLERY_PAGE_SIZE = 40;
     private static final Duration GUEST_URL_TTL = Duration.ofHours(2);
 

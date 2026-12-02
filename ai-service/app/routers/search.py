@@ -35,7 +35,7 @@ async def search_by_selfie(
     request: Request,
     event_id: str,
     top_k: int = 50,
-    min_similarity: float = 0.55,
+    min_similarity: float = 0.38,
     persist_selfie: bool = False,
 ):
     content_type = request.headers.get("content-type", "")

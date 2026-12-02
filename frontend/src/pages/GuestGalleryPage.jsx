@@ -108,10 +108,12 @@ export default function GuestGalleryPage() {
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
         }
       }
     } catch (err) {
       console.warn("Camera access failed:", err);
+      setSearchError("Could not access camera. Please allow camera permission or upload a selfie photo.");
     }
   }
 
@@ -131,9 +133,13 @@ export default function GuestGalleryPage() {
   function takeSnapshot() {
     if (!videoRef.current) return;
     const video = videoRef.current;
+    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      setSearchError("Camera is still starting up — wait a second and try capturing again.");
+      return;
+    }
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 720;
-    canvas.height = video.videoHeight || 960;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
     const ctx = canvas.getContext("2d");
 
     if (facingMode === "user") {
@@ -193,13 +199,20 @@ export default function GuestGalleryPage() {
       });
       localStorage.setItem(storedSessionKey, token);
       setSessionToken(token);
-      if (matches && matches.length > 0) {
-        setPhotos(matches);
+      setPhotos(matches || []);
+      if (!matches || matches.length === 0) {
+        setSearchError("No matching photos found for this selfie. Try a clearer, front-facing photo.");
+      } else {
+        setActiveTab(TABS.MATCHES);
       }
-      setActiveTab(TABS.MATCHES);
     } catch (err) {
-      console.warn("Facial search fallback to public photos:", err);
-      setActiveTab(TABS.MATCHES);
+      const msg =
+        err?.response?.data?.detail ||
+        err?.response?.data?.error ||
+        err?.message ||
+        "Face scan failed. Please try a clearer selfie.";
+      console.error("Facial search failed:", err);
+      setSearchError(msg);
     } finally {
       setSearching(false);
     }
