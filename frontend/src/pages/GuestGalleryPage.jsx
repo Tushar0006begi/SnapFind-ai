@@ -237,24 +237,58 @@ export default function GuestGalleryPage() {
   async function handleBatchDownload(resolution = "4k", destination = "camera_roll") {
     const targetIds = selected.size > 0 ? [...selected] : displayPhotos.map((p) => p.photoId);
     if (!targetIds || targetIds.length === 0) return;
+    const targetPhotos = displayPhotos.filter((p) => targetIds.includes(p.photoId));
     setDownloading(true);
     try {
-      if (sessionToken) {
+      // Explicit ZIP archive download
+      if (destination === "zip" && sessionToken) {
         const { downloadUrl } = await requestZipDownload({ sessionToken, photoIds: targetIds });
         window.location.href = downloadUrl;
-      } else {
-        const firstPhoto = displayPhotos.find((p) => targetIds.includes(p.photoId)) || displayPhotos[0];
-        if (firstPhoto) {
-          const link = document.createElement("a");
-          link.href = firstPhoto.fullUrl || firstPhoto.thumbnailUrl;
-          link.download = `SnapFind-Package-${targetIds.length}Photos.jpg`;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
+        return;
+      }
+
+      // Camera Roll / AirDrop: fetch images as Files so iOS/Android native Share Sheet
+      // can "Save N Images" straight into Photos / Gallery
+      const files = await Promise.all(
+        targetPhotos.map(async (photo, idx) => {
+          const url = resolution === "social"
+            ? (photo.thumbnailUrl || photo.fullUrl)
+            : (photo.fullUrl || photo.thumbnailUrl);
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`Failed to fetch photo ${idx + 1}`);
+          const blob = await res.blob();
+          const ext = blob.type?.includes("png") ? "png" : "jpg";
+          return new File([blob], `SnapFind-${idx + 1}.${ext}`, { type: blob.type || "image/jpeg" });
+        })
+      );
+
+      if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files })) {
+        await navigator.share({
+          files,
+          title: event?.name || "SnapFind AI Photos",
+        });
+        return;
+      }
+
+      // Desktop / fallback: trigger individual image downloads (with brief stagger)
+      for (let i = 0; i < files.length; i++) {
+        const blobUrl = URL.createObjectURL(files[i]);
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        link.download = files[i].name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        if (i < files.length - 1) {
+          await new Promise((r) => setTimeout(r, 200));
         }
       }
     } catch (err) {
-      console.warn("Zip download fallback:", err);
+      if (err?.name !== "AbortError") {
+        console.warn("Download error:", err);
+        setSearchError("Could not download photos. Please try ZIP download or try fewer photos at once.");
+      }
     } finally {
       setTimeout(() => {
         setDownloading(false);
