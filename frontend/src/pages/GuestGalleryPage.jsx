@@ -38,6 +38,7 @@ export default function GuestGalleryPage() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const fileInputRef = useRef(null);
+  const preparedFilesRef = useRef({ key: "", files: [] });
 
   // Gallery & Filter state
   const [sessionToken, setSessionToken] = useState(null);
@@ -234,10 +235,43 @@ export default function GuestGalleryPage() {
     });
   }
 
+  // Pre-fetch matched/selected photos as File objects while DownloadSheet is open
+  // so navigator.share({ files }) runs synchronously inside the user's tap on iOS & Android.
+  useEffect(() => {
+    if (!isDownloadSheetOpen || displayPhotos.length === 0) return;
+    const targetIds = selected.size > 0 ? [...selected] : displayPhotos.map((p) => p.photoId);
+    const targetPhotos = displayPhotos.filter((p) => targetIds.includes(p.photoId));
+    const cacheKey = targetIds.join(",");
+    if (preparedFilesRef.current.key === cacheKey && preparedFilesRef.current.files.length > 0) return;
+
+    let cancelled = false;
+    Promise.all(
+      targetPhotos.map(async (photo, idx) => {
+        const url = photo.fullUrl || photo.thumbnailUrl;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Failed to fetch photo ${idx + 1}`);
+        const blob = await res.blob();
+        const ext = blob.type?.includes("png") ? "png" : "jpg";
+        return new File([blob], `SnapFind-${idx + 1}.${ext}`, { type: blob.type || "image/jpeg" });
+      })
+    )
+      .then((files) => {
+        if (!cancelled) {
+          preparedFilesRef.current = { key: cacheKey, files };
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isDownloadSheetOpen, selected, displayPhotos]);
+
   async function handleBatchDownload(resolution = "4k", destination = "camera_roll") {
     const targetIds = selected.size > 0 ? [...selected] : displayPhotos.map((p) => p.photoId);
     if (!targetIds || targetIds.length === 0) return;
     const targetPhotos = displayPhotos.filter((p) => targetIds.includes(p.photoId));
+    const cacheKey = targetIds.join(",");
     setDownloading(true);
     try {
       // Explicit ZIP archive download
@@ -247,20 +281,28 @@ export default function GuestGalleryPage() {
         return;
       }
 
-      // Camera Roll / AirDrop: fetch images as Files so iOS/Android native Share Sheet
-      // can "Save N Images" straight into Photos / Gallery
-      const files = await Promise.all(
-        targetPhotos.map(async (photo, idx) => {
-          const url = resolution === "social"
-            ? (photo.thumbnailUrl || photo.fullUrl)
-            : (photo.fullUrl || photo.thumbnailUrl);
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`Failed to fetch photo ${idx + 1}`);
-          const blob = await res.blob();
-          const ext = blob.type?.includes("png") ? "png" : "jpg";
-          return new File([blob], `SnapFind-${idx + 1}.${ext}`, { type: blob.type || "image/jpeg" });
-        })
-      );
+      // Use pre-fetched files when available so iOS Safari / Android Chrome keep user activation alive
+      let files =
+        resolution === "4k" &&
+        preparedFilesRef.current.key === cacheKey &&
+        preparedFilesRef.current.files.length === targetPhotos.length
+          ? preparedFilesRef.current.files
+          : null;
+
+      if (!files) {
+        files = await Promise.all(
+          targetPhotos.map(async (photo, idx) => {
+            const url = resolution === "social"
+              ? (photo.thumbnailUrl || photo.fullUrl)
+              : (photo.fullUrl || photo.thumbnailUrl);
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`Failed to fetch photo ${idx + 1}`);
+            const blob = await res.blob();
+            const ext = blob.type?.includes("png") ? "png" : "jpg";
+            return new File([blob], `SnapFind-${idx + 1}.${ext}`, { type: blob.type || "image/jpeg" });
+          })
+        );
+      }
 
       if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files })) {
         await navigator.share({
@@ -287,7 +329,7 @@ export default function GuestGalleryPage() {
     } catch (err) {
       if (err?.name !== "AbortError") {
         console.warn("Download error:", err);
-        setSearchError("Could not download photos. Please try ZIP download or try fewer photos at once.");
+        setSearchError("Could not download photos. Try 'Save as ZIP' or select fewer photos at once.");
       }
     } finally {
       setTimeout(() => {
@@ -927,8 +969,8 @@ export default function GuestGalleryPage() {
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 max-w-sm w-[90%] z-40">
           <button
             onClick={() => {
-              if (selected.size === 0 && displayPhotos.length >= 5) {
-                setSelected(new Set(displayPhotos.slice(0, 5).map((p) => p.photoId)));
+              if (selected.size === 0 && displayPhotos.length > 0) {
+                setSelected(new Set(displayPhotos.map((p) => p.photoId)));
               }
               setIsSelectMode(true);
               setIsDownloadSheetOpen(true);
@@ -958,8 +1000,8 @@ export default function GuestGalleryPage() {
       <DownloadSheet
         isOpen={isDownloadSheetOpen}
         onClose={() => setIsDownloadSheetOpen(false)}
-        selectedCount={selected.size > 0 ? selected.size : 5}
-        totalCount={displayPhotos.length || 39}
+        selectedCount={selected.size > 0 ? selected.size : displayPhotos.length}
+        totalCount={displayPhotos.length}
         selectedMb={selectedMb}
         onDownload={handleBatchDownload}
         downloading={downloading}
